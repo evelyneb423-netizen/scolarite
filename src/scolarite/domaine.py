@@ -7,6 +7,8 @@ entiers (francs CFA). Chaque classe refuse les valeurs incohérentes.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
+from datetime import date, timedelta
 from enum import Enum
 
 from scolarite.exceptions import DonneeInvalideError
@@ -133,3 +135,65 @@ class Etudiant:
 
     def __repr__(self) -> str:
         return f"Etudiant({self._matricule!r}, {self._nom!r}, {self._prenom!r})"
+
+
+@dataclass(frozen=True)
+class Reduction:
+    """Réduction accordée sur les frais (pourcentage et motif)."""
+
+    pourcentage: int = 0
+    motif: str = ""
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.pourcentage <= REDUCTION_MAX:
+            raise DonneeInvalideError(
+                f"La réduction doit être comprise entre 0 et {REDUCTION_MAX} %."
+            )
+        if self.pourcentage > 0 and not self.motif.strip():
+            raise DonneeInvalideError("Une réduction exige un motif.")
+
+    def appliquer(self, frais: int) -> int:
+        """Retourne les frais après réduction."""
+        return frais * (100 - self.pourcentage) // 100
+
+
+@dataclass(frozen=True)
+class Echeance:
+    """Une tranche de paiement : numéro, date limite, montant."""
+
+    numero: int
+    date_limite: date
+    montant: int
+
+    def __post_init__(self) -> None:
+        if self.numero < 1:
+            raise DonneeInvalideError("Le numéro de tranche doit être >= 1.")
+        _montant(self.montant, "montant de la tranche")
+
+
+def calculer_echeancier(
+    montant: int, nb_tranches: int, debut: date
+) -> tuple[Echeance, ...]:
+    """Découpe ``montant`` en tranches espacées de 30 jours.
+
+    La première tranche est exigible à ``debut``. Le reste de la division
+    entière est ajouté à la première tranche.
+    """
+    _montant(montant, "montant à échelonner")
+    if not 1 <= nb_tranches <= NB_TRANCHES_MAX:
+        raise DonneeInvalideError(
+            f"Le nombre de tranches doit être compris entre 1 et {NB_TRANCHES_MAX}."
+        )
+    if montant < nb_tranches:
+        raise DonneeInvalideError(
+            "Le montant est trop faible pour ce nombre de tranches."
+        )
+    base, reste = divmod(montant, nb_tranches)
+    return tuple(
+        Echeance(
+            numero=i + 1,
+            date_limite=debut + timedelta(days=INTERVALLE_TRANCHES_JOURS * i),
+            montant=base + (reste if i == 0 else 0),
+        )
+        for i in range(nb_tranches)
+    )
