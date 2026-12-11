@@ -197,3 +197,169 @@ def calculer_echeancier(
         )
         for i in range(nb_tranches)
     )
+
+
+class Inscription:
+    """Inscription annuelle d'un étudiant dans une filière, avec son échéancier."""
+
+    def __init__(
+        self,
+        matricule: str,
+        code_filiere: str,
+        annee: str,
+        frais_filiere: int,
+        reduction: Reduction,
+        echeances: tuple[Echeance, ...],
+        id: int | None = None,
+    ) -> None:
+        self._matricule = _texte(matricule, "matricule")
+        self._code_filiere = _texte(code_filiere, "code de filière")
+        self._annee = valider_annee(annee)
+        self._frais_filiere = _montant(frais_filiere, "frais de la filière")
+        self._reduction = reduction
+        if not echeances:
+            raise DonneeInvalideError("Une inscription exige au moins une tranche.")
+        if [e.numero for e in echeances] != list(range(1, len(echeances) + 1)):
+            raise DonneeInvalideError("Les tranches doivent être numérotées de 1 à n.")
+        if sum(e.montant for e in echeances) != self.frais_dus:
+            raise DonneeInvalideError("La somme des tranches doit égaler les frais dus.")
+        self._echeances = echeances
+        self._id = id
+
+    @property
+    def id(self) -> int | None:
+        """Identifiant attribué par le stockage (None avant enregistrement)."""
+        return self._id
+
+    @property
+    def matricule(self) -> str:
+        """Matricule de l'étudiant."""
+        return self._matricule
+
+    @property
+    def code_filiere(self) -> str:
+        """Code de la filière."""
+        return self._code_filiere
+
+    @property
+    def annee(self) -> str:
+        """Année universitaire (ex. 2026-2027)."""
+        return self._annee
+
+    @property
+    def frais_filiere(self) -> int:
+        """Frais de la filière au moment de l'inscription."""
+        return self._frais_filiere
+
+    @property
+    def reduction(self) -> Reduction:
+        """Réduction accordée."""
+        return self._reduction
+
+    @property
+    def echeances(self) -> tuple[Echeance, ...]:
+        """Échéancier de l'inscription."""
+        return self._echeances
+
+    @property
+    def frais_dus(self) -> int:
+        """Frais à payer après réduction."""
+        return self._reduction.appliquer(self._frais_filiere)
+
+    def avec_id(self, id: int) -> Inscription:
+        """Retourne une copie portant l'identifiant ``id``."""
+        return Inscription(
+            self._matricule,
+            self._code_filiere,
+            self._annee,
+            self._frais_filiere,
+            self._reduction,
+            self._echeances,
+            id,
+        )
+
+    def reste(self, total_verse: int) -> int:
+        """Montant restant à payer."""
+        return max(0, self.frais_dus - total_verse)
+
+    def statut(self, total_verse: int) -> StatutInscription:
+        """Statut : soldée si tout est payé, validée dès la première tranche."""
+        if total_verse >= self.frais_dus:
+            return StatutInscription.SOLDEE
+        if total_verse >= self._echeances[0].montant:
+            return StatutInscription.VALIDEE
+        return StatutInscription.EN_ATTENTE
+
+    def montant_en_retard(self, total_verse: int, aujourdhui: date) -> int:
+        """Somme exigible avant ``aujourdhui`` mais non encore versée."""
+        exigible = sum(e.montant for e in self._echeances if e.date_limite < aujourdhui)
+        return max(0, exigible - total_verse)
+
+    def echeances_en_retard(
+        self, total_verse: int, aujourdhui: date
+    ) -> tuple[Echeance, ...]:
+        """Tranches dépassées et pas entièrement couvertes par les versements."""
+        cumul = 0
+        retard: list[Echeance] = []
+        for echeance in self._echeances:
+            cumul += echeance.montant
+            if cumul > total_verse and echeance.date_limite < aujourdhui:
+                retard.append(echeance)
+        return tuple(retard)
+
+
+class Versement:
+    """Un versement, avec son numéro de reçu."""
+
+    def __init__(
+        self,
+        inscription_id: int,
+        montant: int,
+        date_versement: date,
+        numero_recu: str,
+        aujourdhui: date | None = None,
+        id: int | None = None,
+    ) -> None:
+        self._inscription_id = inscription_id
+        self._montant = _montant(montant, "montant du versement")
+        if date_versement > (aujourdhui or date.today()):
+            raise DonneeInvalideError("La date d'un versement ne peut pas être future.")
+        self._date = date_versement
+        self._numero_recu = _texte(numero_recu, "numéro de reçu")
+        self._id = id
+
+    @property
+    def id(self) -> int | None:
+        """Identifiant attribué par le stockage."""
+        return self._id
+
+    @property
+    def inscription_id(self) -> int:
+        """Inscription concernée."""
+        return self._inscription_id
+
+    @property
+    def montant(self) -> int:
+        """Montant versé (FCFA)."""
+        return self._montant
+
+    @property
+    def date_versement(self) -> date:
+        """Date du versement."""
+        return self._date
+
+    @property
+    def numero_recu(self) -> str:
+        """Numéro de reçu unique."""
+        return self._numero_recu
+
+    def avec_id(self, id: int) -> Versement:
+        """Retourne une copie portant l'identifiant ``id``."""
+        return Versement(
+            self._inscription_id,
+            self._montant,
+            self._date,
+            self._numero_recu,
+            self._date,
+            id,
+        )
