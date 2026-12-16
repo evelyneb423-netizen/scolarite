@@ -8,9 +8,17 @@ from __future__ import annotations
 
 import sqlite3
 from abc import ABC, abstractmethod
+from datetime import date
 from pathlib import Path
 
-from scolarite.domaine import Etudiant, Filiere, Inscription, Versement
+from scolarite.domaine import (
+    Echeance,
+    Etudiant,
+    Filiere,
+    Inscription,
+    Reduction,
+    Versement,
+)
 from scolarite.exceptions import (
     DonneeInvalideError,
     DoublonError,
@@ -233,3 +241,169 @@ class SqliteStockage(Stockage):
             (motif, motif, motif),
         )
         return [Etudiant(r["matricule"], r["nom"], r["prenom"]) for r in lignes]
+
+    # --- inscriptions ---------------------------------------------------
+    def _construire_inscription(self, ligne: sqlite3.Row) -> Inscription:
+        """Reconstitue une inscription (avec échéancier) depuis une ligne."""
+        tranches = self._lire(
+            "SELECT * FROM echeance WHERE inscription_id = ? ORDER BY numero",
+            (ligne["id"],),
+        )
+        return Inscription(
+            matricule=ligne["matricule"],
+            code_filiere=ligne["code_filiere"],
+            annee=ligne["annee"],
+            frais_filiere=ligne["frais_filiere"],
+            reduction=Reduction(ligne["reduction_pct"], ligne["motif_reduction"]),
+            echeances=tuple(
+                Echeance(t["numero"], date.fromisoformat(t["date_limite"]), t["montant"])
+                for t in tranches
+            ),
+            id=ligne["id"],
+        )
+
+    def _inserer_echeances(self, inscription_id: int, inscription: Inscription) -> None:
+        """Insère l'échéancier (à appeler dans une transaction ouverte)."""
+        self._conn.executemany(
+            "INSERT INTO echeance (inscription_id, numero, date_limite, montant) "
+            "VALUES (?, ?, ?, ?)",
+            [
+                (inscription_id, e.numero, e.date_limite.isoformat(), e.montant)
+                for e in inscription.echeances
+            ],
+        )
+
+    def ajouter_inscription(self, inscription: Inscription) -> Inscription:
+        try:
+            with self._conn:
+                curseur = self._conn.execute(
+                    "INSERT INTO inscription (matricule, code_filiere, annee, "
+                    "frais_filiere, reduction_pct, motif_reduction) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (
+                        inscription.matricule,
+                        inscription.code_filiere,
+                        inscription.annee,
+                        inscription.frais_filiere,
+                        inscription.reduction.pourcentage,
+                        inscription.reduction.motif,
+                    ),
+                )
+                nouvel_id = curseur.lastrowid
+                if nouvel_id is None:
+                    raise StockageError("Identifiant d'inscription non attribué.")
+                self._inserer_echeances(nouvel_id, inscription)
+        except sqlite3.IntegrityError as erreur:
+            raise _traduire(erreur) from erreur
+        except sqlite3.Error as erreur:
+            raise StockageError(str(erreur)) from erreur
+        return inscription.avec_id(nouvel_id)
+
+    def remplacer_inscription(self, inscription: Inscription) -> None:
+        if inscription.id is None:
+            raise DonneeInvalideError("Inscription sans identifiant.")
+        try:
+            with self._conn:
+                curseur = self._conn.execute(
+                    "UPDATE inscription SET reduction_pct = ?, motif_reduction = ? "
+                    "WHERE id = ?",
+                    (
+                        inscription.reduction.pourcentage,
+                        inscription.reduction.motif,
+                        inscription.id,
+                    ),
+                )
+                if curseur.rowcount == 0:
+                    raise IntrouvableError(f"Inscription inconnue : {inscription.id}")
+                self._conn.execute(
+                    "DELETE FROM echeance WHERE inscription_id = ?", (inscription.id,)
+                )
+                self._inserer_echeances(inscription.id, inscription)
+        except sqlite3.IntegrityError as erreur:
+            raise _traduire(erreur) from erreur
+        except sqlite3.Error as erreur:
+            raise StockageError(str(erreur)) from erreur
+
+    def obtenir_inscription(self, inscription_id: int) -> Inscription:
+        lignes = self._lire("SELECT * FROM inscription WHERE id = ?", (inscription_id,))
+        if not lignes:
+            raise IntrouvableError(f"Inscription inconnue : {inscription_id}")
+        return self._construire_inscription(lignes[0])
+
+    def trouver_inscription(self, matricule: str, annee: str) -> Inscription | None:
+        lignes = self._lire(
+            "SELECT * FROM inscription WHERE matricule = ? AND annee = ?",
+            (matricule.upper(), annee),
+        )
+        return self._construire_inscription(lignes[0]) if lignes else None
+
+    def lister_inscriptions(self, annee: str | None = None) -> list[Inscription]:
+        if annee is None:
+            lignes = self._lire("SELECT * FROM inscription ORDER BY id")
+        else:
+            lignes = self._lire(
+                "SELECT * FROM inscription WHERE annee = ? ORDER BY id", (annee,)
+            )
+        return [self._construire_inscription(r) for r in lignes]
+
+    # --- versements -----------------------------------------------------
+    def ajouter_versement(self, versement: Versement) -> Versement:
+        curseur = self._ecrire(
+            "INSERT INTO versement (inscription_id, montant, date_versement, "
+            "numero_recu) VALUES (?, ?, ?, ?)",
+            (
+                versement.inscription_id,
+                versement.montant,
+                versement.date_versement.isoformat(),
+                versement.numero_recu,
+            ),
+        )
+        if curseur.lastrowid is None:
+            raise StockageError("Identifiant de versement non attribué.")
+        return versement.avec_id(curseur.lastrowid)
+
+    @staticmethod
+    def _versement(ligne: sqlite3.Row) -> Versement:
+        jour = date.fromisoformat(ligne["date_versement"])
+        return Versement(
+            ligne["inscription_id"],
+            ligne["montant"],
+            jour,
+            ligne["numero_recu"],
+            aujourdhui=jour,
+            id=ligne["id"],
+        )
+
+    def obtenir_versement(self, numero_recu: str) -> Versement:
+        lignes = self._lire(
+            "SELECT * FROM versement WHERE numero_recu = ?", (numero_recu.strip(),)
+        )
+        if not lignes:
+            raise IntrouvableError(f"Reçu inconnu : {numero_recu}")
+        return self._versement(lignes[0])
+
+    def lister_versements(self, inscription_id: int | None = None) -> list[Versement]:
+        if inscription_id is None:
+            lignes = self._lire("SELECT * FROM versement ORDER BY date_versement, id")
+        else:
+            lignes = self._lire(
+                "SELECT * FROM versement WHERE inscription_id = ? "
+                "ORDER BY date_versement, id",
+                (inscription_id,),
+            )
+        return [self._versement(r) for r in lignes]
+
+    def total_verse(self, inscription_id: int) -> int:
+        lignes = self._lire(
+            "SELECT COALESCE(SUM(montant), 0) AS total FROM versement "
+            "WHERE inscription_id = ?",
+            (inscription_id,),
+        )
+        return int(lignes[0]["total"])
+
+    def prochain_numero_versement(self) -> int:
+        lignes = self._lire("SELECT COALESCE(MAX(id), 0) + 1 AS suivant FROM versement")
+        return int(lignes[0]["suivant"])
+
+    def fermer(self) -> None:
+        self._conn.close()
