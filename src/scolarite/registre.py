@@ -135,3 +135,69 @@ class Registre:
         if not terme.strip():
             raise DonneeInvalideError("Le terme de recherche ne peut pas être vide.")
         return self._stockage.rechercher_etudiants(terme)
+
+    # --- inscriptions ---------------------------------------------------
+    def inscrire(
+        self,
+        matricule: str,
+        code_filiere: str,
+        annee: str,
+        nb_tranches: int = 3,
+        pourcentage: int = 0,
+        motif: str = "",
+        date_debut: date | None = None,
+    ) -> Inscription:
+        """Inscrit un étudiant pour une année et génère son échéancier."""
+        etudiant = self._stockage.obtenir_etudiant(matricule)
+        filiere = self._stockage.obtenir_filiere(code_filiere)
+        annee = valider_annee(annee)
+        if self._stockage.trouver_inscription(etudiant.matricule, annee) is not None:
+            raise InscriptionExistanteError(
+                f"{etudiant.matricule} est déjà inscrit pour {annee}."
+            )
+        reduction = Reduction(pourcentage, motif)
+        frais_dus = reduction.appliquer(filiere.frais)
+        echeances = calculer_echeancier(
+            frais_dus, nb_tranches, date_debut or self._aujourdhui()
+        )
+        inscription = Inscription(
+            etudiant.matricule,
+            filiere.code,
+            annee,
+            filiere.frais,
+            reduction,
+            echeances,
+        )
+        return self._stockage.ajouter_inscription(inscription)
+
+    def appliquer_reduction(
+        self, inscription_id: int, pourcentage: int, motif: str = ""
+    ) -> Inscription:
+        """Change la réduction et recalcule l'échéancier."""
+        actuelle = self._stockage.obtenir_inscription(inscription_id)
+        reduction = Reduction(pourcentage, motif)
+        nouveaux_frais = reduction.appliquer(actuelle.frais_filiere)
+        verse = self._stockage.total_verse(inscription_id)
+        if verse > nouveaux_frais:
+            raise SurpaiementError(
+                f"Réduction refusée : {verse} déjà versés, "
+                f"supérieur aux nouveaux frais ({nouveaux_frais})."
+            )
+        echeances = calculer_echeancier(
+            nouveaux_frais, len(actuelle.echeances), actuelle.echeances[0].date_limite
+        )
+        modifiee = Inscription(
+            actuelle.matricule,
+            actuelle.code_filiere,
+            actuelle.annee,
+            actuelle.frais_filiere,
+            reduction,
+            echeances,
+            actuelle.id,
+        )
+        self._stockage.remplacer_inscription(modifiee)
+        return modifiee
+
+    def obtenir_inscription(self, inscription_id: int) -> Inscription:
+        """Retourne une inscription."""
+        return self._stockage.obtenir_inscription(inscription_id)
