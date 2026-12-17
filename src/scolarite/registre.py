@@ -201,3 +201,36 @@ class Registre:
     def obtenir_inscription(self, inscription_id: int) -> Inscription:
         """Retourne une inscription."""
         return self._stockage.obtenir_inscription(inscription_id)
+
+    # --- versements -----------------------------------------------------
+    def enregistrer_versement(
+        self,
+        inscription_id: int,
+        montant: int,
+        date_versement: date | None = None,
+    ) -> Versement:
+        """Enregistre un versement et émet un reçu numéroté."""
+        inscription = self._stockage.obtenir_inscription(inscription_id)
+        jour = date_versement or self._aujourdhui()
+        rang = self._stockage.prochain_numero_versement()
+        versement = Versement(
+            inscription_id,
+            montant,
+            jour,
+            f"R{jour.year}-{rang:05d}",
+            aujourdhui=self._aujourdhui(),
+        )
+        reste = inscription.reste(self._stockage.total_verse(inscription_id))
+        if montant > reste:
+            raise SurpaiementError(
+                f"Versement refusé : il ne reste que {reste} à payer."
+            )
+        return self._stockage.ajouter_versement(versement)
+
+    def obtenir_versement(self, numero_recu: str) -> Versement:
+        """Retourne un versement par son numéro de reçu."""
+        return self._stockage.obtenir_versement(numero_recu)
+
+    def lister_versements(self, inscription_id: int | None = None) -> list[Versement]:
+        """Liste les versements (d'une inscription ou de toutes)."""
+        return self._stockage.lister_versements(inscription_id)
