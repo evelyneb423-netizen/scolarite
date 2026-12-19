@@ -234,3 +234,51 @@ class Registre:
     def lister_versements(self, inscription_id: int | None = None) -> list[Versement]:
         """Liste les versements (d'une inscription ou de toutes)."""
         return self._stockage.lister_versements(inscription_id)
+
+    # --- situations et retards ------------------------------------------
+    def situation(self, inscription_id: int) -> Situation:
+        """Situation financière d'une inscription."""
+        return self._situation_de(self._stockage.obtenir_inscription(inscription_id))
+
+    def _situation_de(self, inscription: Inscription) -> Situation:
+        """Construit la situation d'une inscription déjà chargée."""
+        assert inscription.id is not None
+        verse = self._stockage.total_verse(inscription.id)
+        return Situation(
+            inscription=inscription,
+            etudiant=self._stockage.obtenir_etudiant(inscription.matricule),
+            filiere=self._stockage.obtenir_filiere(inscription.code_filiere),
+            total_verse=verse,
+            reste=inscription.reste(verse),
+            statut=inscription.statut(verse),
+            montant_en_retard=inscription.montant_en_retard(verse, self._aujourdhui()),
+        )
+
+    def situations(self, annee: str | None = None) -> list[Situation]:
+        """Situations de toutes les inscriptions (d'une année si précisée)."""
+        return [
+            self._situation_de(i) for i in self._stockage.lister_inscriptions(annee)
+        ]
+
+    def retards(self) -> list[Retard]:
+        """Étudiants en retard de paiement, du plus gros retard au plus petit."""
+        aujourdhui = self._aujourdhui()
+        resultat: list[Retard] = []
+        for situation in self.situations():
+            en_retard = situation.inscription.echeances_en_retard(
+                situation.total_verse, aujourdhui
+            )
+            if not en_retard:
+                continue
+            resultat.append(
+                Retard(
+                    matricule=situation.etudiant.matricule,
+                    nom=situation.etudiant.nom,
+                    prenom=situation.etudiant.prenom,
+                    code_filiere=situation.filiere.code,
+                    annee=situation.inscription.annee,
+                    montant_en_retard=situation.montant_en_retard,
+                    echeance_la_plus_ancienne=en_retard[0].date_limite,
+                )
+            )
+        return sorted(resultat, key=lambda r: (-r.montant_en_retard, r.matricule))
