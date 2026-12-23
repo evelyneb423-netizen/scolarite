@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import matplotlib.pyplot as plt
 import pandas as pd
 
+from scolarite.exceptions import DonneeInvalideError, ExportationError
 from scolarite.registre import Registre
 
 COLONNES_INSCRIPTIONS = [
@@ -88,3 +92,46 @@ def versements_cumules_par_mois(versements: pd.DataFrame) -> pd.Series:
     serie = versements.groupby(mois)["montant"].sum().cumsum()
     serie.name = "cumul"
     return serie
+
+
+def tracer_versements_cumules(serie: pd.Series, chemin: str | Path) -> Path:
+    """Enregistre le graphique des versements cumulés par mois."""
+    if serie.empty:
+        raise DonneeInvalideError("Aucun versement : graphique impossible.")
+    cible = Path(chemin)
+    try:
+        cible.parent.mkdir(parents=True, exist_ok=True)
+        plt.switch_backend("Agg")
+        figure, axe = plt.subplots(figsize=(8, 4.5))
+        axe.plot(list(serie.index), list(serie.values), marker="o")
+        axe.set_title("Versements cumulés par mois")
+        axe.set_xlabel("Mois")
+        axe.set_ylabel("Total cumulé (FCFA)")
+        axe.grid(True, alpha=0.3)
+        figure.tight_layout()
+        figure.savefig(cible, dpi=120)
+        plt.close(figure)
+    except OSError as erreur:
+        raise ExportationError(f"Écriture impossible : {erreur}") from erreur
+    return cible
+
+
+def tracer_recouvrement(bilan: pd.DataFrame, chemin: str | Path) -> Path:
+    """Enregistre le graphique du taux de recouvrement par filière."""
+    if bilan.empty:
+        raise DonneeInvalideError("Aucune inscription : graphique impossible.")
+    cible = Path(chemin)
+    try:
+        cible.parent.mkdir(parents=True, exist_ok=True)
+        plt.switch_backend("Agg")
+        figure, axe = plt.subplots(figsize=(8, 4.5))
+        axe.bar(list(bilan["code_filiere"]), list(bilan["taux_recouvrement"]))
+        axe.set_ylim(0, 100)
+        axe.set_title("Taux de recouvrement par filière")
+        axe.set_ylabel("%")
+        figure.tight_layout()
+        figure.savefig(cible, dpi=120)
+        plt.close(figure)
+    except OSError as erreur:
+        raise ExportationError(f"Écriture impossible : {erreur}") from erreur
+    return cible
