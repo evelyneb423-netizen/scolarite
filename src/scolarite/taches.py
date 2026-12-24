@@ -75,6 +75,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     logging.basicConfig(
         filename=options.journal,
+        encoding="utf-8",
         level=logging.DEBUG if options.verbeux else logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",
         force=True,
