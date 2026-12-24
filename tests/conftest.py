@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import date
 
 import pytest
@@ -13,9 +14,11 @@ AUJOURDHUI = date(2026, 12, 2)
 
 
 @pytest.fixture
-def stockage() -> SqliteStockage:
-    """Base SQLite en mémoire."""
-    return SqliteStockage(":memory:")
+def stockage() -> Iterator[SqliteStockage]:
+    """Base SQLite en mémoire, fermée à la fin du test."""
+    base = SqliteStockage(":memory:")
+    yield base
+    base.fermer()
 
 
 @pytest.fixture
