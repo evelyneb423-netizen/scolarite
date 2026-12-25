@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
@@ -24,34 +25,37 @@ def _inscription(matricule: str = "ET26001") -> Inscription:
     return Inscription(matricule, "INFO", "2026-2027", 300_000, Reduction(), echeances)
 
 
-def _base() -> SqliteStockage:
+@pytest.fixture
+def base() -> Iterator[SqliteStockage]:
+    """Base en mémoire avec une filière et un étudiant, fermée après le test."""
     stockage = SqliteStockage()
     stockage.ajouter_filiere(Filiere("INFO", "Informatique", 300_000))
     stockage.ajouter_etudiant(Etudiant("ET26001", "Alpha", "Aminata"))
-    return stockage
+    yield stockage
+    stockage.fermer()
 
 
-def test_filiere_en_double_refusee() -> None:
-    stockage = _base()
+def test_filiere_en_double_refusee(base: SqliteStockage) -> None:
+    stockage = base
     with pytest.raises(DoublonError):
         stockage.ajouter_filiere(Filiere("INFO", "Autre", 1000))
 
 
-def test_inscription_etudiant_inconnu_refusee() -> None:
-    stockage = _base()
+def test_inscription_etudiant_inconnu_refusee(base: SqliteStockage) -> None:
+    stockage = base
     with pytest.raises(IntrouvableError):
         stockage.ajouter_inscription(_inscription("ET99999"))
 
 
-def test_une_inscription_par_annee_et_par_etudiant() -> None:
-    stockage = _base()
+def test_une_inscription_par_annee_et_par_etudiant(base: SqliteStockage) -> None:
+    stockage = base
     stockage.ajouter_inscription(_inscription())
     with pytest.raises(DoublonError):
         stockage.ajouter_inscription(_inscription())
 
 
-def test_aller_retour_inscription_avec_echeancier() -> None:
-    stockage = _base()
+def test_aller_retour_inscription_avec_echeancier(base: SqliteStockage) -> None:
+    stockage = base
     enregistree = stockage.ajouter_inscription(_inscription())
     assert enregistree.id is not None
     relue = stockage.obtenir_inscription(enregistree.id)
@@ -59,8 +63,8 @@ def test_aller_retour_inscription_avec_echeancier() -> None:
     assert relue.frais_dus == 300_000
 
 
-def test_total_verse_et_numerotation() -> None:
-    stockage = _base()
+def test_total_verse_et_numerotation(base: SqliteStockage) -> None:
+    stockage = base
     inscription = stockage.ajouter_inscription(_inscription())
     assert inscription.id is not None
     assert stockage.total_verse(inscription.id) == 0
@@ -71,8 +75,8 @@ def test_total_verse_et_numerotation() -> None:
     assert stockage.prochain_numero_versement() == 2
 
 
-def test_numero_de_recu_unique() -> None:
-    stockage = _base()
+def test_numero_de_recu_unique(base: SqliteStockage) -> None:
+    stockage = base
     inscription = stockage.ajouter_inscription(_inscription())
     assert inscription.id is not None
     jour = date(2026, 10, 1)
@@ -91,13 +95,13 @@ def test_les_donnees_persistent_dans_un_fichier(tmp_path: Path) -> None:
     second.fermer()
 
 
-def test_recherche_etudiants_par_fragment() -> None:
-    stockage = _base()
+def test_recherche_etudiants_par_fragment(base: SqliteStockage) -> None:
+    stockage = base
     assert [e.matricule for e in stockage.rechercher_etudiants("alp")] == ["ET26001"]
     assert stockage.rechercher_etudiants("zzz") == []
 
 
-def test_requete_parametree_resiste_a_l_injection() -> None:
-    stockage = _base()
+def test_requete_parametree_resiste_a_l_injection(base: SqliteStockage) -> None:
+    stockage = base
     assert stockage.rechercher_etudiants("'; DROP TABLE etudiant; --") == []
     assert len(stockage.rechercher_etudiants("alpha")) == 1
