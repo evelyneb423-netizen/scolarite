@@ -6,11 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from scolarite.exceptions import ImportationError
+from scolarite.exceptions import ImportationError, IntrouvableError
 from scolarite.importation import importer_inscriptions
 from scolarite.registre import Registre
 
-ENTETE = "matricule,nom,prenom,code_filiere,annee,tranches,reduction,motif,date_inscription\n"
+ENTETE = (
+    "matricule,nom,prenom,code_filiere,annee,"
+    "tranches,reduction,motif,date_inscription\n"
+)
 
 
 def _ecrire(chemin: Path, lignes: list[str]) -> Path:
@@ -52,7 +55,7 @@ def test_import_ne_cree_pas_l_etudiant_si_une_valeur_est_invalide(
 ) -> None:
     fichier = _ecrire(tmp_path / "i.csv", ["ET26012,Kane,Salif,INFO,2026-2027,abc,0,,"])
     importer_inscriptions(registre, fichier)
-    with pytest.raises(Exception):
+    with pytest.raises(IntrouvableError):
         registre.obtenir_etudiant("ET26012")
 
 

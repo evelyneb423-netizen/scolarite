@@ -121,12 +121,12 @@ def tableau_bilan(bilan: pd.DataFrame) -> str:
         ["Filière", "Dû", "Perçu", "Restant", "Recouvrement"],
         [
             [
-                str(r.code_filiere),
-                montant(int(r.du)),
-                montant(int(r.percu)),
-                montant(int(r.restant)),
-                f"{r.taux_recouvrement} %",
+                str(r["code_filiere"]),
+                montant(int(r["du"])),
+                montant(int(r["percu"])),
+                montant(int(r["restant"])),
+                f"{r['taux_recouvrement']} %",
             ]
-            for r in bilan.itertuples()
+            for r in bilan.to_dict("records")
         ],
     )

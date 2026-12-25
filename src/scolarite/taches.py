@@ -16,8 +16,8 @@ from pathlib import Path
 
 from scolarite.exceptions import ScolariteError
 from scolarite.exports import exporter_retards_csv
-from scolarite.registre import Registre
 from scolarite.fabrique import creer_stockage
+from scolarite.registre import Registre
 from scolarite.stockage import Stockage
 
 LOGGER = logging.getLogger("scolarite.retards")

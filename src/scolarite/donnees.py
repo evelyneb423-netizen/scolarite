@@ -10,9 +10,9 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from scolarite.exceptions import DoublonError, ScolariteError
+from scolarite.fabrique import creer_stockage
 from scolarite.importation import importer_inscriptions
 from scolarite.registre import Registre
-from scolarite.fabrique import creer_stockage
 
 FILIERES = (
     ("INFO", "Informatique", 450_000),
