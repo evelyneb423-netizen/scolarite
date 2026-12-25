@@ -120,7 +120,9 @@ def test_inscription_refuse_somme_incoherente() -> None:
 def test_inscription_frais_dus_apres_reduction() -> None:
     reduction = Reduction(50, "bourse")
     echeances = calculer_echeancier(150_000, 3, DEBUT)
-    inscription = Inscription("ET26001", "INFO", "2026-2027", 300_000, reduction, echeances)
+    inscription = Inscription(
+        "ET26001", "INFO", "2026-2027", 300_000, reduction, echeances
+    )
     assert inscription.frais_dus == 150_000
 
 
@@ -156,4 +158,6 @@ def test_versement_refuse_montant_nul() -> None:
 
 def test_versement_refuse_date_future() -> None:
     with pytest.raises(DonneeInvalideError):
-        Versement(1, 1000, date(2026, 12, 3), "R2026-00001", aujourdhui=date(2026, 12, 2))
+        Versement(
+            1, 1000, date(2026, 12, 3), "R2026-00001", aujourdhui=date(2026, 12, 2)
+        )

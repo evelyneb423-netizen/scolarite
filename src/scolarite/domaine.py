@@ -222,7 +222,9 @@ class Inscription:
         if [e.numero for e in echeances] != list(range(1, len(echeances) + 1)):
             raise DonneeInvalideError("Les tranches doivent être numérotées de 1 à n.")
         if sum(e.montant for e in echeances) != self.frais_dus:
-            raise DonneeInvalideError("La somme des tranches doit égaler les frais dus.")
+            raise DonneeInvalideError(
+                "La somme des tranches doit égaler les frais dus."
+            )
         self._echeances = echeances
         self._id = id
 

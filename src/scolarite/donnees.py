@@ -21,12 +21,36 @@ FILIERES = (
     ("DROIT", "Droit", 280_000),
 )
 _PRENOMS = (
-    "Aminata", "Issoufou", "Fatima", "Moussa", "Hadiza", "Abdou", "Ramatou",
-    "Salif", "Mariama", "Oumarou", "Zeinabou", "Idrissa", "Habiba", "Souleymane",
+    "Aminata",
+    "Issoufou",
+    "Fatima",
+    "Moussa",
+    "Hadiza",
+    "Abdou",
+    "Ramatou",
+    "Salif",
+    "Mariama",
+    "Oumarou",
+    "Zeinabou",
+    "Idrissa",
+    "Habiba",
+    "Souleymane",
 )
 _NOMS = (
-    "Alpha", "Bako", "Cissé", "Dan Dano", "Elhadji", "Foulani", "Garba",
-    "Hamidou", "Illo", "Jibo", "Kane", "Laouali", "Mounkaila", "Nouhou",
+    "Alpha",
+    "Bako",
+    "Cissé",
+    "Dan Dano",
+    "Elhadji",
+    "Foulani",
+    "Garba",
+    "Hamidou",
+    "Illo",
+    "Jibo",
+    "Kane",
+    "Laouali",
+    "Mounkaila",
+    "Nouhou",
 )
 _MOTIFS = ("bourse d'excellence", "fratrie", "cas social")
 
@@ -40,8 +64,15 @@ def generer_csv(chemin: str | Path, nombre: int = 36, graine: int = 42) -> Path:
         ecrivain = csv.writer(fichier)
         ecrivain.writerow(
             [
-                "matricule", "nom", "prenom", "code_filiere", "annee",
-                "tranches", "reduction", "motif", "date_inscription",
+                "matricule",
+                "nom",
+                "prenom",
+                "code_filiere",
+                "annee",
+                "tranches",
+                "reduction",
+                "motif",
+                "date_inscription",
             ]
         )
         for rang in range(1, nombre + 1):
@@ -56,7 +87,9 @@ def generer_csv(chemin: str | Path, nombre: int = 36, graine: int = 42) -> Path:
                     hasard.choice((2, 3, 3, 4)),
                     reduction,
                     hasard.choice(_MOTIFS) if reduction else "",
-                    (date(2026, 9, 14) + timedelta(days=hasard.randint(0, 60))).isoformat(),
+                    (
+                        date(2026, 9, 14) + timedelta(days=hasard.randint(0, 60))
+                    ).isoformat(),
                 ]
             )
     return cible
@@ -80,9 +113,13 @@ def simuler_versements(registre: Registre, graine: int = 7) -> int:
         for echeance in situation.inscription.echeances[:nb_payees]:
             if echeance.date_limite > aujourdhui:
                 break
-            jour = min(echeance.date_limite + timedelta(days=hasard.randint(0, 10)), aujourdhui)
+            jour = min(
+                echeance.date_limite + timedelta(days=hasard.randint(0, 10)), aujourdhui
+            )
             assert situation.inscription.id is not None
-            registre.enregistrer_versement(situation.inscription.id, echeance.montant, jour)
+            registre.enregistrer_versement(
+                situation.inscription.id, echeance.montant, jour
+            )
             total += 1
     return total
 

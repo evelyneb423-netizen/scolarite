@@ -25,10 +25,14 @@ def test_tache_produit_le_csv_et_le_journal(tmp_path: Path) -> None:
     _base_avec_retard(tmp_path / "t.db")
     code = main(
         [
-            "--db", str(tmp_path / "t.db"),
-            "--sortie", str(tmp_path / "retards.csv"),
-            "--journal", str(tmp_path / "t.log"),
-            "--date", "2026-12-02",
+            "--db",
+            str(tmp_path / "t.db"),
+            "--sortie",
+            str(tmp_path / "retards.csv"),
+            "--journal",
+            str(tmp_path / "t.log"),
+            "--date",
+            "2026-12-02",
         ]
     )
     assert code == CODE_SUCCES
@@ -46,18 +50,25 @@ def test_tache_erreur_applicative(tmp_path: Path) -> None:
     occupe.write_text("x", encoding="utf-8")
     code = main(
         [
-            "--db", str(tmp_path / "t.db"),
-            "--sortie", str(occupe / "sous" / "r.csv"),
-            "--journal", str(tmp_path / "t.log"),
+            "--db",
+            str(tmp_path / "t.db"),
+            "--sortie",
+            str(occupe / "sous" / "r.csv"),
+            "--journal",
+            str(tmp_path / "t.log"),
         ]
     )
     assert code == CODE_ERREUR
 
 
-def _menu(registre: Registre, tmp_path: Path, saisies: list[str]) -> tuple[Menu, list[str]]:
+def _menu(
+    registre: Registre, tmp_path: Path, saisies: list[str]
+) -> tuple[Menu, list[str]]:
     flux: Iterator[str] = iter(saisies)
     sortie: list[str] = []
-    menu = Menu(registre, tmp_path, lire=lambda _invite: next(flux), ecrire=sortie.append)
+    menu = Menu(
+        registre, tmp_path, lire=lambda _invite: next(flux), ecrire=sortie.append
+    )
     return menu, sortie
 
 
@@ -67,7 +78,9 @@ def test_menu_quitte_proprement(registre: Registre, tmp_path: Path) -> None:
     assert sortie[-1] == "Au revoir."
 
 
-def test_menu_survit_aux_saisies_incorrectes(registre: Registre, tmp_path: Path) -> None:
+def test_menu_survit_aux_saisies_incorrectes(
+    registre: Registre, tmp_path: Path
+) -> None:
     # choix invalides, nombre invalide, puis inscription inexistante, puis quitter
     saisies = ["abc", "99", "10", "pas-un-nombre", "10", "1", "5000", "", "0"]
     menu, sortie = _menu(registre, tmp_path, saisies)
@@ -80,9 +93,18 @@ def test_menu_survit_aux_saisies_incorrectes(registre: Registre, tmp_path: Path)
 
 def test_menu_parcours_complet(registre: Registre, tmp_path: Path) -> None:
     saisies = [
-        "7", "ET26001", "INFO", "2026-2027", "3", "0",  # inscrire
-        "10", "1", "150000", "",  # versement
-        "11", "1",  # situation
+        "7",
+        "ET26001",
+        "INFO",
+        "2026-2027",
+        "3",
+        "0",  # inscrire
+        "10",
+        "1",
+        "150000",
+        "",  # versement
+        "11",
+        "1",  # situation
         "0",
     ]
     menu, sortie = _menu(registre, tmp_path, saisies)

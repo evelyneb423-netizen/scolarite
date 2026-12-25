@@ -39,7 +39,9 @@ def _entier(texte: str, champ: str, defaut: int) -> int:
     try:
         return int(texte)
     except ValueError:
-        raise DonneeInvalideError(f"« {champ} » doit être un entier : {texte!r}") from None
+        raise DonneeInvalideError(
+            f"« {champ} » doit être un entier : {texte!r}"
+        ) from None
 
 
 def _jour(texte: str) -> date | None:
@@ -63,9 +65,7 @@ def importer_inscriptions(registre: Registre, chemin: str | Path) -> RapportImpo
                 c for c in COLONNES_OBLIGATOIRES if c not in (lecteur.fieldnames or [])
             ]
             if manquantes:
-                raise ImportationError(
-                    "Colonnes manquantes : " + ", ".join(manquantes)
-                )
+                raise ImportationError("Colonnes manquantes : " + ", ".join(manquantes))
             for ligne in lecteur:
                 numero = lecteur.line_num
                 try:

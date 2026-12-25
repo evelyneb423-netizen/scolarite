@@ -70,7 +70,9 @@ def test_total_verse_et_numerotation(base: SqliteStockage) -> None:
     assert stockage.total_verse(inscription.id) == 0
     assert stockage.prochain_numero_versement() == 1
     jour = date(2026, 10, 1)
-    stockage.ajouter_versement(Versement(inscription.id, 100_000, jour, "R2026-00001", jour))
+    stockage.ajouter_versement(
+        Versement(inscription.id, 100_000, jour, "R2026-00001", jour)
+    )
     assert stockage.total_verse(inscription.id) == 100_000
     assert stockage.prochain_numero_versement() == 2
 
@@ -80,9 +82,13 @@ def test_numero_de_recu_unique(base: SqliteStockage) -> None:
     inscription = stockage.ajouter_inscription(_inscription())
     assert inscription.id is not None
     jour = date(2026, 10, 1)
-    stockage.ajouter_versement(Versement(inscription.id, 1000, jour, "R2026-00001", jour))
+    stockage.ajouter_versement(
+        Versement(inscription.id, 1000, jour, "R2026-00001", jour)
+    )
     with pytest.raises(DoublonError):
-        stockage.ajouter_versement(Versement(inscription.id, 1000, jour, "R2026-00001", jour))
+        stockage.ajouter_versement(
+            Versement(inscription.id, 1000, jour, "R2026-00001", jour)
+        )
 
 
 def test_les_donnees_persistent_dans_un_fichier(tmp_path: Path) -> None:

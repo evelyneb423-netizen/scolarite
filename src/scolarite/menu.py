@@ -171,7 +171,9 @@ class Menu:
         pourcentage = self._saisir_entier("Nouvelle réduction en % (0 = retirer)")
         motif = self._saisir("Motif", "") if pourcentage else ""
         inscription = self._registre.appliquer_reduction(numero, pourcentage, motif)
-        self._ecrire(f"Nouveau montant dû : {affichage.montant(inscription.frais_dus)}.")
+        self._ecrire(
+            f"Nouveau montant dû : {affichage.montant(inscription.frais_dus)}."
+        )
 
     def _versement(self) -> None:
         numero = self._saisir_entier("N° d'inscription")
@@ -252,7 +254,7 @@ def main() -> int:
         if intro_activee():
             jouer_intro()
         menu.executer()
-    except (EOFError, KeyboardInterrupt):
+    except EOFError, KeyboardInterrupt:
         print("\nInterruption : fermeture du programme.")
     except ScolariteError as erreur:
         print(f"Erreur fatale : {erreur}")

@@ -87,14 +87,18 @@ def test_export_bilan_csv(registre_rempli: Registre, tmp_path: Path) -> None:
 
 
 def test_export_recu_json(registre_rempli: Registre, tmp_path: Path) -> None:
-    chemin = exports.exporter_recu_json(registre_rempli, "R2026-00001", tmp_path / "r.json")
+    chemin = exports.exporter_recu_json(
+        registre_rempli, "R2026-00001", tmp_path / "r.json"
+    )
     contenu = json.loads(chemin.read_text(encoding="utf-8"))
     assert contenu["montant"] == 150_000
     assert contenu["etudiant"]["matricule"] == "ET26001"
 
 
 def test_export_retards_csv(registre_rempli: Registre, tmp_path: Path) -> None:
-    chemin = exports.exporter_retards_csv(registre_rempli.retards(), tmp_path / "ret.csv")
+    chemin = exports.exporter_retards_csv(
+        registre_rempli.retards(), tmp_path / "ret.csv"
+    )
     with open(chemin, encoding="utf-8") as f:
         lignes = list(csv.DictReader(f))
     assert {ligne["matricule"] for ligne in lignes} == {"ET26001", "ET26002"}

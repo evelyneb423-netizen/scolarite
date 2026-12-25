@@ -84,9 +84,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     stockage: Stockage | None = None
     try:
         stockage = creer_stockage(options.stockage, options.db)
-        registre = Registre(
-            stockage, (lambda: reference) if reference else date.today
-        )
+        registre = Registre(stockage, (lambda: reference) if reference else date.today)
         LOGGER.info("Début de la tâche (base : %s)", options.db)
         retards = registre.retards()
         chemin = exporter_retards_csv(retards, options.sortie)

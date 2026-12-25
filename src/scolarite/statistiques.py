@@ -23,7 +23,9 @@ COLONNES_INSCRIPTIONS = [
 ]
 
 
-def inscriptions_dataframe(registre: Registre, annee: str | None = None) -> pd.DataFrame:
+def inscriptions_dataframe(
+    registre: Registre, annee: str | None = None
+) -> pd.DataFrame:
     """Une ligne par inscription : dû, perçu, restant, statut, retard."""
     lignes = [
         {

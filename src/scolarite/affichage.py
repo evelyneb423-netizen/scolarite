@@ -47,12 +47,24 @@ def tableau_situations(situations: Sequence[Situation]) -> str:
         for s in situations
     ]
     return tableau(
-        ["N°", "Matricule", "Étudiant", "Filière", "Année", "Dû", "Versé", "Reste", "Statut"],
+        [
+            "N°",
+            "Matricule",
+            "Étudiant",
+            "Filière",
+            "Année",
+            "Dû",
+            "Versé",
+            "Reste",
+            "Statut",
+        ],
         lignes,
     )
 
 
-def detail_situation(situation: Situation, versements: Sequence[tuple[str, str, int]]) -> str:
+def detail_situation(
+    situation: Situation, versements: Sequence[tuple[str, str, int]]
+) -> str:
     """Fiche détaillée : réduction, échéancier et versements (reçu, date, montant)."""
     i = situation.inscription
     sorties = [
@@ -62,9 +74,7 @@ def detail_situation(situation: Situation, versements: Sequence[tuple[str, str, 
         f"Frais de la filière : {montant(i.frais_filiere)}",
     ]
     if i.reduction.pourcentage:
-        sorties.append(
-            f"Réduction : {i.reduction.pourcentage} % ({i.reduction.motif})"
-        )
+        sorties.append(f"Réduction : {i.reduction.pourcentage} % ({i.reduction.motif})")
     sorties += [
         f"Dû : {montant(i.frais_dus)} — Versé : {montant(situation.total_verse)}"
         f" — Reste : {montant(situation.reste)}",
@@ -73,7 +83,10 @@ def detail_situation(situation: Situation, versements: Sequence[tuple[str, str, 
         "Échéancier :",
         tableau(
             ["Tranche", "Date limite", "Montant"],
-            [[str(e.numero), e.date_limite.isoformat(), montant(e.montant)] for e in i.echeances],
+            [
+                [str(e.numero), e.date_limite.isoformat(), montant(e.montant)]
+                for e in i.echeances
+            ],
         ),
         "",
         "Versements :",

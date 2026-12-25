@@ -149,7 +149,9 @@ def _traduire(erreur: sqlite3.IntegrityError) -> Exception:
     """Convertit une violation de contrainte SQLite en exception métier."""
     message = str(erreur)
     if "FOREIGN KEY" in message:
-        return IntrouvableError("Référence inconnue (étudiant, filière ou inscription).")
+        return IntrouvableError(
+            "Référence inconnue (étudiant, filière ou inscription)."
+        )
     if "UNIQUE" in message or "PRIMARY KEY" in message:
         return DoublonError("Cet enregistrement existe déjà.")
     return DonneeInvalideError(f"Contrainte de la base violée : {message}")
@@ -256,7 +258,9 @@ class SqliteStockage(Stockage):
             frais_filiere=ligne["frais_filiere"],
             reduction=Reduction(ligne["reduction_pct"], ligne["motif_reduction"]),
             echeances=tuple(
-                Echeance(t["numero"], date.fromisoformat(t["date_limite"]), t["montant"])
+                Echeance(
+                    t["numero"], date.fromisoformat(t["date_limite"]), t["montant"]
+                )
                 for t in tranches
             ),
             id=ligne["id"],
